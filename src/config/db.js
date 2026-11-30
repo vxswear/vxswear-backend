@@ -1,5 +1,7 @@
 import mongoose from 'mongoose'
+import bcrypt from 'bcryptjs'
 import { env } from './env.js'
+import User from '../models/User.js'
 
 /**
  * Active persistence backend. `memory` until a Mongo connection is proven,
@@ -14,6 +16,24 @@ export function getBackend() {
 
 export function isMemory() {
   return backend === 'memory'
+}
+
+/**
+ * Idempotently ensure the admin account exists. A brand-new Atlas database is
+ * empty, so without this the first `POST /auth/login` would 401. Runs once per
+ * (memoised) connection and never overwrites an existing admin.
+ */
+async function ensureAdminUser() {
+  const email = env.ADMIN_EMAIL
+  const existing = await User.findOne({ email }).select('_id').lean()
+  if (existing) return
+  await User.create({
+    name: 'VXSWEAR Admin',
+    email,
+    role: 'admin',
+    passwordHash: await bcrypt.hash(env.ADMIN_PASSWORD, 10),
+  })
+  console.log(`[db] seeded admin user ${email}`)
 }
 
 /**
@@ -36,6 +56,8 @@ export async function connectDB() {
     })
     backend = 'mongodb'
     console.log('[db] connected to mongodb')
+    // Seed the admin on a fresh DB; a failure here must never block the API.
+    await ensureAdminUser().catch((err) => console.log(`[db] admin seed skipped: ${err.message}`))
     return backend
   } catch (err) {
     backend = 'memory'

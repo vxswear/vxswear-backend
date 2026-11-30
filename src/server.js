@@ -81,6 +81,11 @@ export function createApp() {
     )
   })
 
+  // Root liveness probe — the bare host should return 200, not 404.
+  app.get('/', (_req, res) => {
+    res.status(200).json({ success: true, service: 'VXSWEAR API', status: 'ok' })
+  })
+
   app.use('/api/v1', v1Router)
 
   app.use(notFound)

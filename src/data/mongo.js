@@ -197,7 +197,9 @@ export async function findOrder(orderNumber, phone) {
 /* -------------------------------- users ------------------------------- */
 
 export async function getUserByEmail(email) {
-  return User.findOne({ email: String(email || '').trim().toLowerCase() })
+  // `passwordHash` is `select: false` on the schema — opt it back in so
+  // `comparePassword()` works during login.
+  return User.findOne({ email: String(email || '').trim().toLowerCase() }).select('+passwordHash')
 }
 
 export async function getUserById(id) {
