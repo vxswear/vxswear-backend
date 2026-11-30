@@ -19,21 +19,30 @@ export function isMemory() {
 }
 
 /**
- * Idempotently ensure the admin account exists. A brand-new Atlas database is
- * empty, so without this the first `POST /auth/login` would 401. Runs once per
- * (memoised) connection and never overwrites an existing admin.
+ * Idempotently ensure the admin account exists AND its password matches the
+ * current `ADMIN_PASSWORD`. A brand-new Atlas database is empty (so the first
+ * login would 401), and a previously-seeded admin keeps an old hash when the
+ * Vercel env var is rotated — both cases are reconciled here. Runs once per
+ * (memoised) connection.
  */
 async function ensureAdminUser() {
   const email = env.ADMIN_EMAIL
-  const existing = await User.findOne({ email }).select('_id').lean()
-  if (existing) return
-  await User.create({
-    name: 'VXSWEAR Admin',
-    email,
-    role: 'admin',
-    passwordHash: await bcrypt.hash(env.ADMIN_PASSWORD, 10),
-  })
-  console.log(`[db] seeded admin user ${email}`)
+  const passwordHash = await bcrypt.hash(env.ADMIN_PASSWORD, 10)
+  const existing = await User.findOne({ email }).select('+passwordHash')
+
+  if (!existing) {
+    await User.create({ name: 'VXSWEAR Admin', email, role: 'admin', passwordHash })
+    console.log(`[db] seeded admin user ${email}`)
+    return
+  }
+
+  const matches = existing.passwordHash
+    ? await bcrypt.compare(env.ADMIN_PASSWORD, existing.passwordHash)
+    : false
+  if (!matches) {
+    await User.updateOne({ _id: existing._id }, { $set: { passwordHash } })
+    console.log(`[db] synced admin password for ${email}`)
+  }
 }
 
 /**
