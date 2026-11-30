@@ -1,0 +1,9 @@
+node_modules/
+uploads/
+.env
+.env.local
+AUDIT.md
+npm-debug.log*
+*.log
+.DS_Store
+coverage/
