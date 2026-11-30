@@ -44,7 +44,14 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }))
   app.use(cookieParser())
   app.use(mongoSanitize())
-  app.use(morgan('dev'))
+  // Request logging. In production we log only the method, path and status so
+  // PII carried in query strings (e.g. /orders/track?phone=0300...) is never
+  // written to logs. The verbose dev format stays on outside production.
+  if (env.NODE_ENV === 'production') {
+    app.use(morgan((_tokens, req, res) => `${req.method} ${req.path} ${res.statusCode}`))
+  } else {
+    app.use(morgan('dev'))
+  }
 
   // Strict rate limit on the brute-forceable auth endpoints (10 req / 15 min).
   // GET /auth/me is a session read, not a credential check — limiting it made
@@ -70,6 +77,28 @@ export function createApp() {
       legacyHeaders: false,
     }),
   )
+
+  // Dedicated limits on the write-heavy public endpoints that abuse scripters
+  // target. A real shopper places at most a few orders and coupon checks per
+  // session, so 20 POSTs / 15 min per IP never blocks a genuine customer while
+  // still capping automated flood attempts. Reads (GET /orders/track) are not
+  // affected — the general limit above still covers them.
+  const orderWriteLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => req.method !== 'POST',
+  })
+  const couponWriteLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => req.method !== 'POST',
+  })
+  app.use('/api/v1/orders', orderWriteLimiter)
+  app.use('/api/v1/coupons', couponWriteLimiter)
 
   // Uniform success envelope helper: `res.ok(payload)`.
   app.use((req, res, next) => {
