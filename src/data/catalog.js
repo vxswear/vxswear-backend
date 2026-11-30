@@ -115,7 +115,7 @@ export const DEFAULT_SITE_CONTENT = {
     email: 'vxswear@gmail.com',
     whatsapp: '+92 308 2768726',
     // Online-only brand — this operations/address line stays editable in /admin.
-    location: 'Online-Only Store — Based in Karachi, Pakistan (Nationwide Delivery)',
+    location: 'Online-Only Store — House No L39, Sector No 42, Korangi No 3, Karachi (Nationwide Delivery)',
     copyright: '© 2026 VXSWEAR. All rights reserved.',
   },
   // Admin-editable taxonomy — product dropdowns and /shop filters read these.
