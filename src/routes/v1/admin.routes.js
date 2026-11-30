@@ -52,7 +52,10 @@ router.post(
     const files = req.files ?? []
     if (!files.length) throw new HttpError(400, 'No images uploaded.')
 
-    const base = `${req.protocol}://${req.get('host')}`
+    // On Vercel the app sits behind a proxy, so `req.protocol` can read as http;
+    // prefer the forwarded proto so media URLs are always https.
+    const proto = req.headers['x-forwarded-proto']?.split(',')[0]?.trim() || req.protocol
+    const base = `${proto}://${req.get('host')}`
     const urls = []
     for (const file of files) {
       const id = await saveMedia(file.mimetype, file.buffer)

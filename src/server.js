@@ -23,9 +23,13 @@ export function createApp() {
   const app = express()
 
   app.disable('x-powered-by')
+  // Behind Vercel's proxy: trust the first hop so `req.protocol` reflects the
+  // client-facing `https` (from x-forwarded-proto) instead of the internal http.
+  app.set('trust proxy', 1)
   // Gzip/deflate every JSON payload above the default 1 kB threshold.
   app.use(compression())
-  app.use(helmet())
+  // Allow the storefront origin to embed media served by this API.
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }))
   app.use(
     cors({
       // Allow the live storefront domains (and localhost in dev). Requests with
