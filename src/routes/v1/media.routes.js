@@ -15,11 +15,17 @@ router.get(
     const media = await getMedia(req.params.id)
     if (!media) throw new HttpError(404, 'Image not found')
 
+    // `.lean()` can hand back a BSON `Binary` instead of a Node Buffer; unwrap
+    // it so `res.send` streams raw image bytes rather than JSON.
+    const data = Buffer.isBuffer(media.data)
+      ? media.data
+      : Buffer.from(media.data?.buffer ?? media.data)
+
     res.set('Content-Type', media.contentType)
     res.set('Cross-Origin-Resource-Policy', 'cross-origin')
     res.set('Cache-Control', 'public, max-age=31536000, immutable')
-    res.set('Content-Length', String(media.size ?? media.data.length))
-    return res.send(media.data)
+    res.set('Content-Length', String(media.size ?? data.length))
+    return res.send(data)
   }),
 )
 
